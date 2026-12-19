@@ -7,6 +7,10 @@
 #include <string.h>
 
 #include "cell_search.h"
+#if defined(LTE_REUSE_CAPTURE) && defined(ESP_PLATFORM)
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#endif
 
 void fft1024_fwd(float *data); /* lte_phy (esp-dsp radix 4): forward, in place, natural order */
 
@@ -158,6 +162,10 @@ void pss_search(const float *x, int n, int shifts, struct pss_hit *hit)
 	float best[3][2 * nshift + 1] = {{0}};
 	int at[3][2 * nshift + 1] = {{0}};
 	for (int r = 0; r < 3; r++) {
+#if defined(LTE_REUSE_CAPTURE) && defined(ESP_PLATFORM)
+		/* Give the idle task a full tick between root searches. */
+		vTaskDelay(2);
+#endif
 		const float *p = g_p + 2 * nfft * r;
 		for (int s = -shifts; s <= shifts; s++) {
 			/* |IFFT(X conj(Q))| = |FFT(conj(X) Q)|, Q = P moved by the offset. */

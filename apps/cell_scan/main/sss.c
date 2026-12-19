@@ -123,7 +123,7 @@ int cs_identify(const float *x0, int n0, const float *x1, int n1, const struct p
 	for (int c = 0; c < CS_PSS_CANDS && cands[c].metric > 0; c++) {
 #if defined(LTE_REUSE_CAPTURE) && defined(ESP_PLATFORM)
 		/* Software-float identification can exceed the idle watchdog period. */
-		vTaskDelay(1);
+		vTaskDelay(2);
 #endif
 		struct pss_cand a = cands[c], b = cands[c];
 		pss_refine(x0, n0, &a);
