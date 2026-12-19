@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 
-/* C3/C6 have software float. Scale each block into 18 bits of magnitude.
+/* ESP32C3/ESP32C6 have software float. Scale each block into 18 bits of magnitude.
  * Even a coherent sum of 1024 complex samples has two spare sign/guard
  * bits. Q24 twiddle products fit int64_t. Reuse the float buffer via
  * memcpy to avoid aliasing and another 8 KiB allocation. */

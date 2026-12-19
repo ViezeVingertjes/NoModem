@@ -1,15 +1,15 @@
-# Experimental cell search on ESP32, ESP32-C3 and ESP32-C6
+# Experimental cell search on ESP32D0WDV3, ESP32C3 and ESP32C6
 
 Two tests share the PSS and SSS detector from [cell_scan](../cell_scan) and a scalar FFT.
 The RAM test runs on the chip. For live signals, the chip captures samples and a Linux
 computer searches them. Neither path uses the S3 radio driver, decodes MIB/SIB1,
-calibrates the crystal, transmits LTE or attaches to a network. We tested the ESP32-D0WD-V3 on a Cheap Yellow Display (CYD) board using its
+calibrates the crystal, transmits LTE or attaches to a network. We tested the ESP32D0WDV3 on a Cheap Yellow Display (CYD) board using its
 serial port only. Its display and touch controller are unused.
 
 ## Synthetic test on the board
 
 Use the ESP-IDF 6.1.1 shell with esptool 5.7.0. From this directory, choose
-`esp32` (classic ESP32, UART), `esp32c3` or `esp32c6` (native USB Serial/JTAG).
+`esp32` (ESP32D0WDV3, UART), `esp32c3` or `esp32c6` (native USB Serial/JTAG).
 
 ```sh
 idf.py set-target esp32c6
@@ -17,7 +17,7 @@ idf.py build
 python run.py /dev/ttyACM0
 ```
 
-The loader resets the board, runs from RAM and resets again. Power cycle the C6
+The loader resets the board, runs from RAM and resets again. Power cycle the ESP32C6
 if it stops responding to flash commands afterward. Allow a few minutes on RISC-V.
 Success prints `search_test: 0 errors`. Three noisy FDD bursts cover the three PSS
 roots, both frame halves and offsets of −12, 0 and +12 kHz. The fourth contains
@@ -69,9 +69,9 @@ four synthetic cases. The timings are for the three synthetic cells at
 
 | Chip | Search and identify per burst | Live result |
 | --- | ---: | --- |
-| ESP32-C6 v0.2 | 5.54–5.70 s | Same candidate in 3/100 bursts |
-| ESP32-C3 v0.4 | 10.05–10.32 s | Valid captures, no repeat in 350 bursts |
-| ESP32-D0WD-V3 v3.1 | 0.75–0.78 s | Same candidate as C6 in 7/64 bursts |
+| ESP32C6 v0.2 | 5.54–5.70 s | Same candidate in 3/100 bursts |
+| ESP32C3 v0.4 | 10.05–10.32 s | Valid captures, no repeat in 350 bursts |
+| ESP32D0WDV3 v3.1 | 0.75–0.78 s | Same candidate as ESP32C6 in 7/64 bursts |
 
 The burst counts describe individual runs under uncontrolled RF conditions.
 They do not measure relative receiver sensitivity.

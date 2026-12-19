@@ -19,7 +19,7 @@ static int lte_search(bool synthetic)
 		vTaskDelay(1);
 	}
 #ifdef LTE_REUSE_CAPTURE
-	/* The pinned C3 and C6 drivers reserve the 64 KiB below IQ_BUFFER.
+	/* The pinned ESP32C3 and ESP32C6 drivers reserve the 64 KiB below IQ_BUFFER.
 	 * Access it only after the capture engine returns ownership to the CPU. */
 	float (*phases)[2048] = (void *)((uintptr_t)IQ_BUFFER - 65536);
 	int pci = search_snapshot(IQ_BUFFER, IQ_WORDS, phases);
