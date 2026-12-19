@@ -48,7 +48,7 @@ crystal: 9617 ppb (cell at 2140.0 MHz, PCI 37), stored
 ```
 <sub>The cell scanner (example values).</sub>
 
-For ESP32-C3, ESP32-C6 and classic ESP32, see the [experimental cell-search tests](apps/search_test/). Live reception on these boards needs a host computer.
+For ESP32-C3, ESP32-C6 and classic ESP32, try [on-device synchronization search](apps/standalone_rx/) or [RAM and host-assisted tests](apps/search_test/).
 
 ## Try it in 5 minutes
 

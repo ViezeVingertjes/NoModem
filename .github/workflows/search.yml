@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'apps/search_test/**'
+      - 'apps/standalone_rx/**'
       - 'apps/cell_scan/**'
       - '.github/workflows/search.yml'
   workflow_dispatch:
@@ -33,3 +34,15 @@ jobs:
             cd apps/search_test
           fi
           idf.py build
+  receiver:
+    runs-on: ubuntu-latest
+    container: espressif/idf:v6.1.1
+    strategy:
+      matrix:
+        target: [esp32, esp32c3, esp32c6]
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          apps/standalone_rx/build.sh "${{ matrix.target }}"
