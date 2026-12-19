@@ -9,6 +9,8 @@ int main(void)
 	static uint32_t words[16380];
 	static unsigned char raw[4 * 16380];
 	uint32_t seed = 42;
+	assert(search(raw, 5119) == -2);
+	assert(search(raw, 16381) == -2);
 	for (int n = 8192; n <= 16380; n += 8188) {
 		for (int i = 0; i < 4; i++) {
 			int pci = 123 + i;

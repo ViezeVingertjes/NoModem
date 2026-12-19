@@ -1,5 +1,5 @@
 scan = ../cell_scan/main
-build/search.so: host.c main/fft.c $(scan)/pss.c $(scan)/sss.c $(scan)/cell_search.h
+build/search.so: host.c main/search.c main/search.h main/fft.c $(scan)/pss.c $(scan)/sss.c $(scan)/cell_search.h
 	mkdir -p build
 	$(CC) -O3 -Wall -Wextra -fPIC -shared -I$(scan) $(filter %.c,$^) -lm -o $@
 
