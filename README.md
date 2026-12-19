@@ -48,6 +48,8 @@ crystal: 9617 ppb (cell at 2140.0 MHz, PCI 37), stored
 ```
 <sub>The cell scanner (example values).</sub>
 
+For ESP32-C3, ESP32-C6 and classic ESP32 (CYD), see the [experimental cell-search tests](apps/search_test/). Live reception on these boards needs a host computer.
+
 ## Try it in 5 minutes
 
 Just the **ESP32-S3** and a USB cable (no SoftSIM needed yet). The scanner has no transmit code
