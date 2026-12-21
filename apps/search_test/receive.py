@@ -20,6 +20,9 @@ def command(port, text):
 
 def connect(port, slow):
     port.timeout = 0.4
+    # USB Serial/JTAG can hold the boot log until the port is opened and send it then.
+    time.sleep(0.7)
+    port.reset_input_buffer()
     nonce = f"SYNC {time.monotonic_ns() % 1000000000}"
     for attempt in range(10):
         if slow and attempt == 5:
