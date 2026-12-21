@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 import ctypes
 from pathlib import Path
+import random
 import time
 import zlib
 
@@ -59,6 +60,8 @@ def main():
     parser.add_argument("mhz", nargs="+", type=int)
     parser.add_argument("--bursts", type=int, default=32)
     parser.add_argument("--slow-uart", action="store_true")
+    parser.add_argument("--jitter-ms", type=float, default=5.0,
+                        help="longest random wait before each capture (0 turns it off)")
     args = parser.parse_args()
     if args.bursts < 1:
         parser.error("Expected a positive burst count")
@@ -78,6 +81,10 @@ def main():
                     raise RuntimeError("Tuning failed")
                 hits = Counter()
                 for _ in range(args.bursts):
+                    # The loop time is steady, so the 1 ms burst can keep landing on the same part of
+                    # the 5 ms sync period and miss PSS and SSS for a whole run. Move it around.
+                    if args.jitter_ms > 0:
+                        time.sleep(random.uniform(0, args.jitter_ms / 1000.0))
                     pci = search(capture(port, count), count)
                     if pci < -1:
                         raise RuntimeError("Unsupported burst size or allocation failure")

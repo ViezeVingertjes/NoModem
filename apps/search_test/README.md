@@ -57,6 +57,9 @@ transfers. The raw command is implementation-specific to the tested firmware.
 Supply whole MHz center frequencies. Each burst covers at most 1.024 ms, with
 gaps during transfer. The host reports the first strong identity per burst
 within ±50 kHz and prints candidates repeated at least twice per frequency.
+Before each capture the client waits a random 0 to 5 ms (`--jitter-ms`).
+The loop time is otherwise steady, and a burst that keeps landing between
+the sync signals, which repeat every 5 ms, misses them for a whole run.
 An empty result can mean a missed signal. A repeated candidate still needs
 broadcast-channel validation. Keep cell identities out of public reports.
 
