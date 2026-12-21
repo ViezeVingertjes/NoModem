@@ -46,6 +46,7 @@ and a host C compiler. Run the command for the connected board.
 make check
 python receive.py /dev/ttyACM0 2120 2140 2160 --bursts 100
 python receive.py /dev/ttyACM1 2120 --bursts 100
+python receive.py /dev/ttyACM0 2120.3 --bursts 100
 python receive.py /dev/ttyUSB0 --slow-uart 2120 --bursts 64
 ```
 
@@ -54,7 +55,12 @@ It checks the CRC of each burst before decoding. Native USB uses up to 16,380
 samples. The CYD's serial bridge needed 1 Mbaud and 8,192 samples for reliable
 transfers. The raw command is implementation-specific to the tested firmware.
 
-Supply whole MHz center frequencies. Each burst covers at most 1.024 ms, with
+Supply center frequencies in MHz. The radio tunes to whole MHz and the search
+reaches ±50 kHz around the center. For a center in between, such as 2120.3,
+the client tunes to the nearest whole MHz and the host shifts the burst by the
+rest before the search. `--tune-offset-mhz 1` tunes 1 MHz further away and
+shifts that too. Use it on a known cell to check the shift. Shifts up to
+1.3 MHz were tried. Each burst covers at most 1.024 ms, with
 gaps during transfer. The host reports the first strong identity per burst
 within ±50 kHz and prints candidates repeated at least twice per frequency.
 Before each capture the client waits a random 0 to 5 ms (`--jitter-ms`).

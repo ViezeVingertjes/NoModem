@@ -57,7 +57,12 @@ def capture(port, count):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port")
-    parser.add_argument("mhz", nargs="+", type=int)
+    parser.add_argument("mhz", nargs="+", type=float,
+                        help="cell centre in MHz; the radio is tuned to the nearest whole MHz and the "
+                             "host shifts the rest (2120.3: tuned 2120, shifted +300 kHz)")
+    parser.add_argument("--tune-offset-mhz", type=int, default=0,
+                        help="tune this many whole MHz further away and shift that too (to check the "
+                             "shift on a known cell)")
     parser.add_argument("--bursts", type=int, default=32)
     parser.add_argument("--slow-uart", action="store_true")
     parser.add_argument("--jitter-ms", type=float, default=5.0,
@@ -65,8 +70,11 @@ def main():
     args = parser.parse_args()
     if args.bursts < 1:
         parser.error("Expected a positive burst count")
-    search = ctypes.CDLL(str(Path(__file__).resolve().parent / "build/search.so")).search
+    lib = ctypes.CDLL(str(Path(__file__).resolve().parent / "build/search.so"))
+    search = lib.search
     search.argtypes = [ctypes.c_char_p, ctypes.c_int]
+    search_shift = lib.search_shift
+    search_shift.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_double]
     with serial.Serial(args.port, 2000000, timeout=2, write_timeout=2) as port:
         count = connect(port, args.slow_uart)
         if args.slow_uart:
@@ -77,7 +85,9 @@ def main():
             count = min(count, 8192)
         try:
             for freq in args.mhz:
-                if command(port, f"FREQ {freq}") != "OK":
+                tune = round(freq) + args.tune_offset_mhz
+                shift_hz = round((freq - tune) * 1e6)
+                if command(port, f"FREQ {tune}") != "OK":
                     raise RuntimeError("Tuning failed")
                 hits = Counter()
                 for _ in range(args.bursts):
@@ -85,13 +95,15 @@ def main():
                     # the 5 ms sync period and miss PSS and SSS for a whole run. Move it around.
                     if args.jitter_ms > 0:
                         time.sleep(random.uniform(0, args.jitter_ms / 1000.0))
-                    pci = search(capture(port, count), count)
+                    data = capture(port, count)
+                    pci = search_shift(data, count, shift_hz) if shift_hz else search(data, count)
                     if pci < -1:
                         raise RuntimeError("Unsupported burst size or allocation failure")
                     if pci >= 0:
                         hits[pci] += 1
                 repeated = {pci: n for pci, n in hits.items() if n >= 2}
-                print(f"{freq} MHz, {args.bursts} bursts, repeated PCI candidates {repeated}", flush=True)
+                where = f"{freq:g} MHz" + (f" (tuned {tune}, shifted {shift_hz / 1e3:+g} kHz)" if shift_hz else "")
+                print(f"{where}, {args.bursts} bursts, repeated PCI candidates {repeated}", flush=True)
         finally:
             if args.slow_uart:
                 command(port, "BAUD 2000000")
