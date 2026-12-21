@@ -19,7 +19,7 @@ def command(port, text):
     return line
 
 
-def connect(port, slow):
+def connect(port, slow, show_info=True):
     port.timeout = 0.4
     # USB Serial/JTAG can hold the boot log until the port is opened and send it then.
     time.sleep(0.7)
@@ -39,7 +39,8 @@ def connect(port, slow):
     info = command(port, "INFO").split()
     if len(info) != 4 or info[1:3] != ["6", "burst"]:
         raise RuntimeError(f"Expected ESP-SDR v6 burst firmware, got {info}")
-    print(*info, flush=True)
+    if show_info:
+        print(*info, flush=True)
     return min(int(info[3]), 16380)
 
 
@@ -54,6 +55,46 @@ def capture(port, count):
     return data
 
 
+def capture_session(args, tune, shift_hz, bursts, hits, search, search_shift, show_info):
+    with serial.Serial(args.port, 2000000, timeout=2, write_timeout=2) as port:
+        count = connect(port, args.slow_uart, show_info)
+        if args.slow_uart:
+            if port.baudrate != 1000000 and command(port, "BAUD 1000000") != "OK BAUD 1000000":
+                raise RuntimeError("UART speed change failed")
+            port.baudrate = 1000000
+            time.sleep(0.1)
+            count = min(count, 8192)
+        try:
+            for pin, state in args.gpio:
+                command(port, f"GPIO {pin} {state}")
+            if command(port, f"FREQ {tune}") != "OK":
+                raise RuntimeError("Tuning failed")
+            for _ in range(bursts):
+                # The loop time is steady, so the 1 ms burst can keep landing on the same part of
+                # the 5 ms sync period and miss PSS and SSS for a whole run. Move it around.
+                if args.jitter_ms > 0:
+                    time.sleep(random.uniform(0, args.jitter_ms / 1000.0))
+                data = capture(port, count)
+                pci = search_shift(data, count, shift_hz) if shift_hz else search(data, count)
+                if pci < -1:
+                    raise RuntimeError("Unsupported burst size or allocation failure")
+                if pci >= 0:
+                    hits[pci] += 1
+        finally:
+            if args.slow_uart:
+                command(port, "BAUD 2000000")
+                port.baudrate = 2000000
+                time.sleep(0.1)
+            port.write(b"RELEASE\n")
+
+
+def gpio_setting(text):
+    pin, _, state = text.partition("=")
+    if not pin.isdigit() or state not in ("Z", "0", "1"):
+        raise argparse.ArgumentTypeError("expected PIN=Z, PIN=0 or PIN=1")
+    return int(pin), state
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("port")
@@ -65,6 +106,11 @@ def main():
                              "shift on a known cell)")
     parser.add_argument("--bursts", type=int, default=32)
     parser.add_argument("--slow-uart", action="store_true")
+    parser.add_argument("--gpio", action="append", type=gpio_setting, default=[], metavar="PIN=STATE",
+                        help="set a spare GPIO (Z, 0 or 1) before tuning, each time the port is opened: "
+                             "for a board with an antenna switch")
+    parser.add_argument("--reopen-every", type=int, default=25,
+                        help="bursts per opening of the port (0: all in one)")
     parser.add_argument("--jitter-ms", type=float, default=5.0,
                         help="longest random wait before each capture (0 turns it off)")
     args = parser.parse_args()
@@ -75,41 +121,23 @@ def main():
     search.argtypes = [ctypes.c_char_p, ctypes.c_int]
     search_shift = lib.search_shift
     search_shift.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.c_double]
-    with serial.Serial(args.port, 2000000, timeout=2, write_timeout=2) as port:
-        count = connect(port, args.slow_uart)
-        if args.slow_uart:
-            if port.baudrate != 1000000 and command(port, "BAUD 1000000") != "OK BAUD 1000000":
-                raise RuntimeError("UART speed change failed")
-            port.baudrate = 1000000
-            time.sleep(0.1)
-            count = min(count, 8192)
-        try:
-            for freq in args.mhz:
-                tune = round(freq) + args.tune_offset_mhz
-                shift_hz = round((freq - tune) * 1e6)
-                if command(port, f"FREQ {tune}") != "OK":
-                    raise RuntimeError("Tuning failed")
-                hits = Counter()
-                for _ in range(args.bursts):
-                    # The loop time is steady, so the 1 ms burst can keep landing on the same part of
-                    # the 5 ms sync period and miss PSS and SSS for a whole run. Move it around.
-                    if args.jitter_ms > 0:
-                        time.sleep(random.uniform(0, args.jitter_ms / 1000.0))
-                    data = capture(port, count)
-                    pci = search_shift(data, count, shift_hz) if shift_hz else search(data, count)
-                    if pci < -1:
-                        raise RuntimeError("Unsupported burst size or allocation failure")
-                    if pci >= 0:
-                        hits[pci] += 1
-                repeated = {pci: n for pci, n in hits.items() if n >= 2}
-                where = f"{freq:g} MHz" + (f" (tuned {tune}, shifted {shift_hz / 1e3:+g} kHz)" if shift_hz else "")
-                print(f"{where}, {args.bursts} bursts, repeated PCI candidates {repeated}", flush=True)
-        finally:
-            if args.slow_uart:
-                command(port, "BAUD 2000000")
-                port.baudrate = 2000000
-                time.sleep(0.1)
-            port.write(b"RELEASE\n")
+    for freq in args.mhz:
+        tune = round(freq) + args.tune_offset_mhz
+        shift_hz = round((freq - tune) * 1e6)
+        hits = Counter()
+        left = args.bursts
+        while left:
+            # Opening the port restarts the board, and with it the 1 ms grid its captures start on.
+            # A run split over several openings does not depend on where one grid puts PSS and SSS.
+            n = min(left, args.reopen_every) if args.reopen_every > 0 else left
+            if left != args.bursts:
+                time.sleep(2)
+            capture_session(args, tune, shift_hz, n, hits, search, search_shift, left == args.bursts)
+            left -= n
+        repeated = {pci: n for pci, n in hits.items() if n >= 2}
+        where = f"{freq:g} MHz" + (f" (tuned {tune}, shifted {shift_hz / 1e3:+g} kHz)" if shift_hz else "")
+        print(f"{where}, {args.bursts} bursts, repeated PCI candidates {repeated}", flush=True)
+        time.sleep(2)
 
 
 if __name__ == "__main__":

@@ -66,6 +66,22 @@ within ±50 kHz and prints candidates repeated at least twice per frequency.
 Before each capture the client waits a random 0 to 5 ms (`--jitter-ms`).
 The loop time is otherwise steady, and a burst that keeps landing between
 the sync signals, which repeat every 5 ms, misses them for a whole run.
+The firmware looks for a command once per 1 ms tick, so a capture starts a
+fixed time after a tick of the board's clock. PSS and SSS repeat every 5 ms,
+so for as long as the board keeps running they land at nearly the same place
+in every burst that holds them, moving only with the crystal's error (about
+1 µs per second at 1 ppm). When that place is at the start or the end of the
+burst nothing is found, with or without the wait: 2 of 6 runs of 40 bursts
+on a cell that the other 4 found 7 or 8 times. Opening the port restarts the
+board (seen with an ESP32C6 on native USB, from Windows) and its ticks with it,
+so the client spreads a run over several openings: `--reopen-every`, 25 bursts
+by default, 0 for one opening.
+
+`--gpio PIN=STATE` sets a spare GPIO (`Z`, `0` or `1`) each time the port is
+opened, because the restart clears them. A Seeed XIAO ESP32C6 needs
+`--gpio 3=0 --gpio 14=1` for its external antenna and `--gpio 3=0 --gpio 14=0`
+for the built-in one. With both pins left alone its antenna switch has no
+power and one known cell was found about half as often.
 An empty result can mean a missed signal. A repeated candidate still needs
 broadcast-channel validation. Keep cell identities out of public reports.
 
