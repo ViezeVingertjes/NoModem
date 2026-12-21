@@ -46,6 +46,7 @@ and a host C compiler. Run the command for the connected board.
 make check
 python receive.py /dev/ttyACM0 2120 2140 2160 --bursts 100
 python receive.py /dev/ttyACM1 2120 --bursts 100
+python receive.py /dev/ttyACM0 2120.3 --bursts 100
 python receive.py /dev/ttyUSB0 --slow-uart 2120 --bursts 64
 ```
 
@@ -54,9 +55,33 @@ It checks the CRC of each burst before decoding. Native USB uses up to 16,380
 samples. The CYD's serial bridge needed 1 Mbaud and 8,192 samples for reliable
 transfers. The raw command is implementation-specific to the tested firmware.
 
-Supply whole MHz center frequencies. Each burst covers at most 1.024 ms, with
+Supply center frequencies in MHz. The radio tunes to whole MHz and the search
+reaches ±50 kHz around the center. For a center in between, such as 2120.3,
+the client tunes to the nearest whole MHz and the host shifts the burst by the
+rest before the search. `--tune-offset-mhz 1` tunes 1 MHz further away and
+shifts that too. Use it on a known cell to check the shift. Shifts up to
+1.3 MHz were tried. Each burst covers at most 1.024 ms, with
 gaps during transfer. The host reports the first strong identity per burst
 within ±50 kHz and prints candidates repeated at least twice per frequency.
+Before each capture the client waits a random 0 to 5 ms (`--jitter-ms`).
+The loop time is otherwise steady, and a burst that keeps landing between
+the sync signals, which repeat every 5 ms, misses them for a whole run.
+The firmware looks for a command once per 1 ms tick, so a capture starts a
+fixed time after a tick of the board's clock. PSS and SSS repeat every 5 ms,
+so for as long as the board keeps running they land at nearly the same place
+in every burst that holds them, moving only with the crystal's error (about
+1 µs per second at 1 ppm). When that place is at the start or the end of the
+burst nothing is found, with or without the wait: 2 of 6 runs of 40 bursts
+on a cell that the other 4 found 7 or 8 times. Opening the port restarts the
+board (seen with an ESP32C6 on native USB, from Windows) and its ticks with it,
+so the client spreads a run over several openings: `--reopen-every`, 25 bursts
+by default, 0 for one opening.
+
+`--gpio PIN=STATE` sets a spare GPIO (`Z`, `0` or `1`) each time the port is
+opened, because the restart clears them. A Seeed XIAO ESP32C6 needs
+`--gpio 3=0 --gpio 14=1` for its external antenna and `--gpio 3=0 --gpio 14=0`
+for the built-in one. With both pins left alone its antenna switch has no
+power and one known cell was found about half as often.
 An empty result can mean a missed signal. A repeated candidate still needs
 broadcast-channel validation. Keep cell identities out of public reports.
 
